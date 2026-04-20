@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Monopoly Royale | Zentro</title>
+    <link href="https://fonts.googleapis.com/css2?family=Product+Sans:wght@700&family=Roboto:wght@400;500;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --board-bg: #bfdbfe;
+            --cell-border: #334155;
+            --p1-color: #ea4335;
+            --p2-color: #1a73e8;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { 
+            margin: 0; background: #1e1e1e; font-family: 'Roboto', sans-serif; 
+            display: flex; flex-direction: column; height: 100vh; overflow: hidden;
+            align-items: center;
+        }
+
+        /* Stats Bar */
+        .header {
+            width: 100%; background: #fff; padding: 10px 20px; display: flex; 
+            justify-content: space-between; align-items: center; box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+        .player-info { display: flex; gap: 15px; }
+        .stat { padding: 5px 12px; border-radius: 12px; font-weight: 900; color: white; font-size: 13px; }
+
+        /* The Board - Exact 11x11 Grid */
+        .board-wrapper {
+            margin: auto; position: relative; width: 98vw; height: 98vw; 
+            max-width: 500px; max-height: 500px; background: white;
+            border: 5px solid var(--cell-border); display: grid;
+            grid-template-columns: repeat(11, 1fr); grid-template-rows: repeat(11, 1fr);
+        }
+
+        .center-logo {
+            grid-column: 2 / 11; grid-row: 2 / 11; background: var(--board-bg);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            position: relative;
+        }
+        .center-logo h2 { 
+            background: #d93025; color: white; padding: 5px 20px; border: 3px solid black;
+            font-size: 28px; transform: rotate(-15deg); font-family: 'Product Sans'; margin: 0;
+        }
+
+        .cell {
+            background: white; border: 1px solid var(--cell-border); font-size: 6px;
+            font-weight: 900; display: flex; flex-direction: column; align-items: center;
+            justify-content: flex-end; position: relative; text-align: center; overflow: hidden;
+        }
+
+        /* Property Headers */
+        .color-bar { position: absolute; width: 100%; height: 20%; top: 0; border-bottom: 1px solid black; }
+        .bar-brown { background: #955436; } .bar-lblue { background: #aae0fa; }
+        .bar-pink { background: #d93a96; } .bar-orange { background: #f7941d; }
+        .bar-red { background: #ed1b24; } .bar-yellow { background: #fef200; }
+        .bar-green { background: #1fb25a; } .bar-blue { background: #0072bb; }
+
+        /* Players */
+        .token {
+            width: 14px; height: 14px; border-radius: 50%; border: 2px solid white;
+            position: absolute; z-index: 100; transition: all 0.4s ease;
+        }
+
+        /* Panel */
+        .panel { width: 100%; background: white; padding: 15px; border-radius: 20px 20px 0 0; }
+        .btn-row { display: flex; gap: 10px; }
+        .btn { 
+            flex: 1; padding: 15px; border: none; border-radius: 12px; 
+            font-weight: 900; color: white; font-family: 'Product Sans';
+        }
+
+        .footer { width: 100%; text-align: center; padding: 10px; background: white; font-weight: 900; font-size: 12px; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div class="player-info">
+            <div class="stat" style="background: var(--p1-color);">P1: $<span id="p1-cash">1500</span></div>
+            <div class="stat" style="background: var(--p2-color);">P2: $<span id="p2-cash">1500</span></div>
+        </div>
+        <div id="turn-indicator" style="font-weight: 900; font-size: 14px;">RED'S TURN</div>
+    </div>
+
+    <div class="board-wrapper" id="board">
+        <div class="center-logo">
+            <h2>MONOPOLY</h2>
+            <div id="dice-result" style="font-size: 20px; margin-top: 10px; font-weight: 900; color: #334155;">🎲</div>
+        </div>
+        <div id="t1" class="token" style="background: var(--p1-color);"></div>
+        <div id="t2" class="token" style="background: var(--p2-color); margin-left: 5px;"></div>
+    </div>
+
+    <div class="panel">
+        <div id="log" style="text-align: center; margin-bottom: 10px; font-weight: 500; font-size: 12px;">Roll to start the game!</div>
+        <div class="btn-row">
+            <button class="btn" style="background: #1a73e8;" onclick="roll()">ROLL DICE</button>
+            <button id="buy-btn" class="btn" style="background: #1e8e3e; display: none;" onclick="buy()">BUY PROPERTY</button>
+        </div>
+    </div>
+
+    <div class="footer">POWERED BY CHARAN</div>
+
+    <script>
+        const boardData = [
+            {n:"GO", c:"corner"}, {n:"MEDIT.", p:60, b:"brown"}, {n:"COMM.", c:""}, {n:"BALTIC", p:60, b:"brown"}, {n:"TAX", p:200, c:""}, {n:"READING", p:200, b:""}, {n:"ORIENT.", p:100, b:"lblue"}, {n:"CHANCE", c:""}, {n:"VERMONT", p:100, b:"lblue"}, {n:"CONN.", p:120, b:"lblue"}, {n:"JAIL", c:"corner"},
+            {n:"ST. CHS", p:140, b:"pink"}, {n:"ELECTRIC", p:150, b:""}, {n:"STATES", p:140, b:"pink"}, {n:"VIRGINIA", p:160, b:"pink"}, {n:"PENN RR", p:200, b:""}, {n:"ST. JAS", p:180, b:"orange"}, {n:"COMM.", c:""}, {n:"TENN.", p:180, b:"orange"}, {n:"NEW YORK", p:200, b:"orange"}, {n:"FREE", c:"corner"},
+            {n:"KENTUCKY", p:220, b:"red"}, {n:"CHANCE", c:""}, {n:"INDIANA", p:220, b:"red"}, {n:"ILLINOIS", p:240, b:"red"}, {n:"B.O. RR", p:200, b:""}, {n:"ATLANTIC", p:260, b:"yellow"}, {n:"VENTNOR", p:260, b:"yellow"}, {n:"WATER", p:150, b:""}, {n:"MARVIN", p:280, b:"yellow"}, {n:"TO JAIL", c:"corner"},
+            {n:"PACIFIC", p:300, b:"green"}, {n:"NC", p:300, b:"green"}, {n:"COMM.", c:""}, {n:"PENN.", p:320, b:"green"}, {n:"SHORT", p:200, b:""}, {n:"CHANCE", c:""}, {n:"PARK", p:350, b:"blue"}, {n:"TAX", p:100, c:""}, {n:"BOARDW.", p:400, b:"blue"}
+        ];
+
+        // 11x11 Mapping Logic
+        const gridMap = [10,9,8,7,6,5,4,3,2,1,0, 11,null,null,null,null,null,null,null,null,null,39, 12,null,null,null,null,null,null,null,null,null,38, 13,null,null,null,null,null,null,null,null,null,37, 14,null,null,null,null,null,null,null,null,null,36, 15,null,null,null,null,null,null,null,null,null,35, 16,null,null,null,null,null,null,null,null,null,34, 17,null,null,null,null,null,null,null,null,null,33, 18,null,null,null,null,null,null,null,null,null,32, 19,null,null,null,null,null,null,null,null,null,31, 20,21,22,23,24,25,26,27,28,29,30];
+
+        const boardDiv = document.getElementById('board');
+        gridMap.forEach((v, i) => {
+            if(v === null) return;
+            const d = document.createElement('div');
+            d.className = 'cell';
+            d.id = 'cell-' + v;
+            d.style.gridColumn = (i % 11) + 1;
+            d.style.gridRow = Math.floor(i / 11) + 1;
+            const data = boardData[v];
+            if(data.b) d.innerHTML = `<div class="color-bar bar-${data.b}"></div>`;
+            d.innerHTML += `<span>${data.n}</span>${data.p ? '<b>$'+data.p+'</b>' : ''}`;
+            boardDiv.appendChild(d);
+        });
+
+        let turn = 1, p1Pos = 0, p2Pos = 0, p1Cash = 1500, p2Cash = 1500;
+
+        function roll() {
+            let r = Math.floor(Math.random()*6)+1;
+            document.getElementById('dice-result').textContent = "🎲 " + r;
+            if(turn === 1) { 
+                p1Pos = (p1Pos + r) % 40; 
+                if(p1Pos < r) p1Cash += 200;
+            } else { 
+                p2Pos = (p2Pos + r) % 40; 
+                if(p2Pos < r) p2Cash += 200;
+            }
+            update();
+            checkSquare();
+            turn = turn === 1 ? 2 : 1;
+            document.getElementById('turn-indicator').textContent = turn === 1 ? "RED'S TURN" : "BLUE'S TURN";
+        }
+
+        function update() {
+            const c1 = document.getElementById('cell-'+p1Pos), c2 = document.getElementById('cell-'+p2Pos);
+            const t1 = document.getElementById('t1'), t2 = document.getElementById('t2');
+            t1.style.left = c1.offsetLeft + 5 + 'px'; t1.style.top = c1.offsetTop + 5 + 'px';
+            t2.style.left = c2.offsetLeft + 20 + 'px'; t2.style.top = c2.offsetTop + 5 + 'px';
+            document.getElementById('p1-cash').textContent = p1Cash;
+            document.getElementById('p2-cash').textContent = p2Cash;
+        }
+
+        function checkSquare() {
+            const curPos = (turn === 1) ? p1Pos : p2Pos;
+            const data = boardData[curPos];
+            document.getElementById('buy-btn').style.display = (data.p) ? 'block' : 'none';
+            document.getElementById('log').textContent = "Landed on " + data.n;
+        }
+
+        function buy() {
+            const curPos = (turn === 1) ? p1Pos : p2Pos;
+            const data = boardData[curPos];
+            if(turn === 1 && p1Cash >= data.p) { p1Cash -= data.p; document.getElementById('cell-'+p1Pos).style.background = "#ffcdd2"; }
+            else if(turn === 2 && p2Cash >= data.p) { p2Cash -= data.p; document.getElementById('cell-'+p2Pos).style.background = "#bbdefb"; }
+            document.getElementById('buy-btn').style.display = 'none';
+            update();
+        }
+
+        window.onload = update;
+    </script>
+</body>
+</html>
